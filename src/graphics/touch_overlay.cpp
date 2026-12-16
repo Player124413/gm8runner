@@ -49,7 +49,7 @@ struct TouchKeyInfo {
     u8 vk;
     const char* short_label;
     const char* config_name;
-    u8 tab; // 0=ACTION, 1=A-Z, 2=0-9/F, 3=NUM/SYM
+    u8 tab; // 0=ACTION, 1=A-Z, 2=0-9/F, 3=NUM/SYM, 4=EXTRA
 };
 
 constexpr TouchKeyInfo kTouchKeys[] = {
@@ -104,9 +104,19 @@ constexpr TouchKeyInfo kTouchKeys[] = {
     {189, "-",  "MINUS", 3}, {187, "=", "EQUALS", 3}, {219, "[", "LBRACKET", 3}, {221, "]", "RBRACKET", 3},
     {186, ";",  "SEMICOLON", 3}, {222, "'", "APOSTROPHE", 3}, {188, ",", "COMMA", 3}, {190, ".", "PERIOD", 3},
     {191, "/",  "SLASH", 3}, {192, "`", "GRAVE", 3}, {220, "\\", "BACKSLASH", 3},
+
+    // Additional standard Windows virtual keys. These are key codes, not text
+    // input: IME and layout-dependent characters need the physical keyboard.
+    {144, "NUM", "NUMLOCK", 4}, {145, "SCRL", "SCROLLLOCK", 4},
+    {91, "LWIN", "LWIN", 4}, {92, "RWIN", "RWIN", 4}, {93, "MENU", "APPS", 4},
+    {226, "OEM", "OEM102", 4}, {12, "CLR", "CLEAR", 4},
+    {124, "F13", "F13", 4}, {125, "F14", "F14", 4}, {126, "F15", "F15", 4},
+    {127, "F16", "F16", 4}, {128, "F17", "F17", 4}, {129, "F18", "F18", 4},
+    {130, "F19", "F19", 4}, {131, "F20", "F20", 4}, {132, "F21", "F21", 4},
+    {133, "F22", "F22", 4}, {134, "F23", "F23", 4}, {135, "F24", "F24", 4},
 };
 
-constexpr const char* kTabNames[4] = {"ACTION", "A-Z", "0-9/F", "NUM/SYM"};
+constexpr const char* kTabNames[] = {"ACTION", "A-Z", "0-9/F", "NUM/SYM", "EXTRA"};
 
 enum EditorAction : i32 {
     kActNone = 0,
@@ -832,8 +842,9 @@ void TouchOverlay::build_key_picker_ui(f32 aspect, RectBox& card, RectBox& close
     const f32 tab_y0 = card.y0 + pad_y + header_h + 0.012f;
     const f32 tab_h = (aspect >= 1.0f) ? 0.066f : 0.048f;
     const f32 tab_gap = 0.010f;
-    const f32 tab_w = (card.w() - pad_x * 2.0f - tab_gap * 3.0f) / 4.0f;
-    for (i32 t = 0; t < 4; ++t) {
+    const i32 tab_count = static_cast<i32>(std::size(kTabNames));
+    const f32 tab_w = (card.w() - pad_x * 2.0f - tab_gap * static_cast<f32>(tab_count - 1)) / static_cast<f32>(tab_count);
+    for (i32 t = 0; t < tab_count; ++t) {
         const f32 tx0 = card.x0 + pad_x + static_cast<f32>(t) * (tab_w + tab_gap);
         tabs.push_back(UiButton{RectBox{tx0, tab_y0, tx0 + tab_w, tab_y0 + tab_h},
                                 kTabNames[t], t, (picker_tab_ == t), false, false, 255});

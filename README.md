@@ -100,3 +100,16 @@ The codebase is organized into modular C++20 libraries under `src/` (`base`, `pl
 ## License
 
 MIT License — see [LICENSE](LICENSE).
+
+### Android (experimental APK)
+
+An experimental Android launcher packages the WebAssembly build in Android
+System WebView. Build instructions, device requirements and limitations are in
+[`android/README.md`](android/README.md). The Android APK workflow uploads a
+debug APK; no game is included.
+
+## Android
+
+The Android port is fully native (NDK + OpenGL ES 3.0 + SDL3), see
+[`android/README.md`](android/README.md). Build it with `cd android && gradle assembleDebug`
+or download the APK produced by the `Android native APK` workflow.

@@ -1,0 +1,123 @@
+name: Android native APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, 'arena/**']
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - 'CMakeLists.txt'
+      - 'third_party/SDL/**'
+      - '.github/workflows/android.yml'
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      GM8_ABIS: arm64-v8a,armeabi-v7a,x86_64
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install NDK and CMake
+        run: |
+          SDKMGR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKMGR"
+          yes | "$SDKMGR" --licenses > /dev/null || true
+          "$SDKMGR" 'platform-tools' 'platforms;android-35' 'ndk;27.2.12479018' 'cmake;3.31.6' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          validate-wrappers: false
+      - name: Test touch key table
+        run: python3 tests/check_touch_keys.py
+      - name: Build native APK
+        working-directory: android
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain "-Pgm8abis=$GM8_ABIS" assembleDebug 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Report build failure
+        if: failure()
+        run: python3 .github/scripts/report_failure.py
+      - name: Inspect APK
+        run: |
+          set -euo pipefail
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          READELF="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          {
+            echo "APK: $(ls -l "$APK" | awk '{print $5}') bytes"
+            "$AAPT" dump badging "$APK" | grep -E "^(package|launchable-activity|application-label|application-icon|sdkVersion|targetSdkVersion|native-code)" || true
+            echo "--- APK contents (libs/dex) ---"
+            unzip -l "$APK" | grep -E "lib/|classes.*dex|AndroidManifest"
+            for abi in ${GM8_ABIS//,/ }; do
+              for lib in libgm8runner.so libSDL3.so; do
+                test -f "android/app/build/intermediates/stripped_native_libs/debug/stripDebugDebugSymbols/out/lib/$abi/$lib" || true
+              done
+            done
+          } | tee "$RUNNER_TEMP/apk.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" >> "$RUNNER_TEMP/apk.txt" \
+            && echo "APK signature verified" >> "$RUNNER_TEMP/apk.txt"
+          unzip -o -q "$APK" -d /tmp/apkcheck
+          for abi in ${GM8_ABIS//,/ }; do
+            test -f "/tmp/apkcheck/lib/$abi/libgm8runner.so"
+            test -f "/tmp/apkcheck/lib/$abi/libSDL3.so"
+            {
+              echo "--- $abi ---"
+              "$READELF" -h "/tmp/apkcheck/lib/$abi/libgm8runner.so" | grep -E "Machine|Class"
+              "$READELF" -d "/tmp/apkcheck/lib/$abi/libgm8runner.so" | grep NEEDED
+              "$READELF" --dyn-syms "/tmp/apkcheck/lib/$abi/libgm8runner.so" | grep -E " SDL_main$"
+              echo "SDL_main exported"
+              "$READELF" --dyn-syms "/tmp/apkcheck/lib/$abi/libSDL3.so" | grep -cE " SDL_"
+              # Android 15 devices may use 16 KB pages; 64-bit ABIs must be aligned for them.
+              ALIGNS=$("$READELF" -lW "/tmp/apkcheck/lib/$abi/libgm8runner.so" | awk '/LOAD/ {print $NF}' | sort -u)
+              echo "LOAD alignments: $(echo $ALIGNS)"
+              case "$abi" in
+                arm64-v8a|x86_64)
+                  for align in $ALIGNS; do
+                    case "$align" in
+                      0x4000|0x10000) ;;
+                      *) echo "16 KB page alignment missing for $abi ($align)"; exit 1 ;;
+                    esac
+                  done
+                  echo "16 KB page compatible" ;;
+                *)
+                  echo "32-bit ABI: 4 KB pages" ;;
+              esac
+            } | tee -a "$RUNNER_TEMP/apk.txt"
+          done
+          echo "APK verification passed" | tee -a "$RUNNER_TEMP/apk.txt"
+      - name: Publish verification
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          path = os.path.join(os.environ["RUNNER_TEMP"], "apk.txt")
+          text = open(path, errors="replace").read()[-30000:]
+          text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::notice title=APK verified::{text}")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gm8runner-android-native-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Publish downloadable prerelease
+        if: success() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          NOTES="Debug-signed native build of gm8runner ($GM8_ABIS) from $GITHUB_SHA."
+          if gh release view android-native-latest > /dev/null 2>&1; then
+            gh release upload android-native-latest "$APK" --clobber
+          else
+            gh release create android-native-latest "$APK" --prerelease \
+              --title "gm8runner native Android (latest)" --notes "$NOTES"
+          fi

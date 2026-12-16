@@ -219,7 +219,8 @@ public:
     bool start(const Vfs& vfs, std::string_view command, bool detached) {
         // The DLL occupies its single tracked slot even for a failed CreateProcess.
         if (!detached) failed_start_ = true;
-#if defined(__EMSCRIPTEN__)
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
+        // Android forbids spawning subprocesses from an app process.
         (void)vfs;
         (void)command;
         return false;

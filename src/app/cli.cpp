@@ -27,6 +27,7 @@ void print_cli_help() {
         "  --vsync / --no-vsync   Override initial native vertical sync (default: game setting)\n"
         "  --touch-overlay        Enable on-screen virtual touch controller\n"
         "  --touch-layout <path>  Load/save custom virtual touch layout from file\n"
+        "  --log-file <path>      Append runtime log lines to a file\n"
         "  --verbose              Enable debug-level logging\n"
         "  --trace-events         Trace runtime event dispatch\n"
         "  --trace-dll            Trace external DLL / extension shim calls\n"
@@ -67,6 +68,10 @@ Result<CliOptions> parse_cli(int argc, char** argv) {
             auto val = require_value(arg);
             if (!val) return val.error();
             opts.touch_layout_path = std::string(val.value());
+        } else if (arg == "--log-file") {
+            auto val = require_value(arg);
+            if (!val) return val.error();
+            opts.log_file = std::string(val.value());
         } else if (arg == "--trace-events") {
             opts.trace.events = true;
         } else if (arg == "--trace-dll") {

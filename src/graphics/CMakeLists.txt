@@ -34,7 +34,9 @@ target_link_libraries(gm_graphics
         gm_platform
 )
 
-if(NOT EMSCRIPTEN)
+if(ANDROID)
+    target_link_libraries(gm_graphics PUBLIC GLESv3)
+elseif(NOT EMSCRIPTEN)
     target_link_libraries(gm_graphics PRIVATE glad_gl_core_33)
 endif()
 

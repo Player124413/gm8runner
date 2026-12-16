@@ -31,6 +31,10 @@ public:
     static void set_trace_flags(const TraceFlags& flags) noexcept;
     [[nodiscard]] static const TraceFlags& trace_flags() noexcept;
 
+    // Mirror every line to a file (used by the Android launcher to surface errors).
+    static bool set_log_file(std::string_view path);
+    static void close_log_file();
+
     static void write(LogLevel level, std::string_view category, std::string_view message);
     static void writef(LogLevel level, std::string_view category, const char* fmt, ...);
 };

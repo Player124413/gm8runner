@@ -22,8 +22,8 @@
 #include <string>
 #include <vector>
 
-#if defined(_WIN32)
-// SDL supplies UTF-8 argv on Windows.
+#if defined(_WIN32) || defined(__ANDROID__)
+// SDL supplies the platform entry point.
 #include <SDL3/SDL_main.h>
 #endif
 
@@ -239,10 +239,18 @@ gm8::Result<MountedTarget> mount_native_game_target(
     }
 
     // Configure writable save overlay directory.
+#if defined(__ANDROID__)
+    // Imported games live in app-private storage and are treated as read-only; the
+    // launcher always passes an explicit --save-dir next to them.
+    constexpr bool kAllowGameDirSaves = false;
+#else
+    constexpr bool kAllowGameDirSaves = true;
+#endif
     std::filesystem::path save_root;
     if (!save_dir_override.empty()) {
         save_root = gm8::Vfs::path_from_utf8(save_dir_override);
-    } else if (!vfs.has_virtual_root() && gm8::Vfs::is_directory_writable(game_root)) {
+    } else if (kAllowGameDirSaves && !vfs.has_virtual_root() &&
+               gm8::Vfs::is_directory_writable(game_root)) {
         save_root = game_root;
     } else if (allow_sdl_pref_fallback) {
         const auto root = user_save_root();
@@ -557,6 +565,9 @@ int main(int argc, char** argv) {
     }
 
     const gm8::CliOptions& opts = cli_res.value();
+    if (!opts.log_file.empty()) {
+        gm8::Logger::set_log_file(opts.log_file);
+    }
     if (opts.show_help) {
         gm8::print_cli_help();
         return 0;

@@ -197,7 +197,9 @@ const std::vector<IndexedFontFile>& indexed_system_fonts() {
     static const std::vector<IndexedFontFile> files = []() {
         std::vector<IndexedFontFile> list;
         std::vector<std::filesystem::path> roots;
-#if defined(__APPLE__)
+#if defined(__ANDROID__)
+        roots = {"/system/fonts", "/product/fonts"};
+#elif defined(__APPLE__)
         roots = {
             "/System/Library/Fonts",
             "/System/Library/Fonts/Supplemental",
