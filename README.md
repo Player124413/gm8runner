@@ -101,15 +101,15 @@ The codebase is organized into modular C++20 libraries under `src/` (`base`, `pl
 
 MIT License — see [LICENSE](LICENSE).
 
-### Android (experimental APK)
+## Android (native)
 
-An experimental Android launcher packages the WebAssembly build in Android
-System WebView. Build instructions, device requirements and limitations are in
-[`android/README.md`](android/README.md). The Android APK workflow uploads a
-debug APK; no game is included.
+The Android port is fully native: the same C++ runtime, cross-compiled with the
+NDK, rendering through OpenGL ES 3.0 with SDL3. No WebView, no JavaScript. A
+native launcher imports a game ZIP/EXE, keeps it in app-private storage and
+starts the runtime with the editable touch controller.
 
-## Android
-
-The Android port is fully native (NDK + OpenGL ES 3.0 + SDL3), see
-[`android/README.md`](android/README.md). Build it with `cd android && gradle assembleDebug`
-or download the APK produced by the `Android native APK` workflow.
+* Sources and build notes: [`android/README.md`](android/README.md)
+* Build: `cd android && gradle assembleDebug` (arm64-v8a by default,
+  `-Pgm8abis=arm64-v8a,armeabi-v7a,x86_64` for all ABIs)
+* Prebuilt debug APK from CI:
+  <https://github.com/Player124413/gm8runner/releases/download/android-native-latest/app-debug.apk>
