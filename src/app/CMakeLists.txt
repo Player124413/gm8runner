@@ -1,8 +1,8 @@
-add_executable(gm8runner
-    cli.h
-    cli.cpp
-    main.cpp
-)
+if(ANDROID)
+    add_library(gm8runner SHARED cli.h cli.cpp main.cpp)
+else()
+    add_executable(gm8runner cli.h cli.cpp main.cpp)
+endif()
 
 if(APPLE)
     set_target_properties(gm8runner PROPERTIES
@@ -64,7 +64,7 @@ if(EMSCRIPTEN)
     )
 endif()
 
-if(NOT EMSCRIPTEN)
+if(NOT EMSCRIPTEN AND NOT ANDROID)
     install(TARGETS gm8runner BUNDLE DESTINATION . RUNTIME DESTINATION bin)
 endif()
 

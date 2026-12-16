@@ -22,8 +22,8 @@
 #include <string>
 #include <vector>
 
-#if defined(_WIN32)
-// SDL supplies UTF-8 argv on Windows.
+#if defined(_WIN32) || defined(__ANDROID__)
+// SDL supplies the platform entry point.
 #include <SDL3/SDL_main.h>
 #endif
 
@@ -242,7 +242,11 @@ gm8::Result<MountedTarget> mount_native_game_target(
     std::filesystem::path save_root;
     if (!save_dir_override.empty()) {
         save_root = gm8::Vfs::path_from_utf8(save_dir_override);
-    } else if (!vfs.has_virtual_root() && gm8::Vfs::is_directory_writable(game_root)) {
+    } else if (!vfs.has_virtual_root() && gm8::Vfs::is_directory_writable(game_root)
+#if defined(__ANDROID__)
+               && false // Keep imported games read-only; save in app-private storage.
+#endif
+    ) {
         save_root = game_root;
     } else if (allow_sdl_pref_fallback) {
         const auto root = user_save_root();

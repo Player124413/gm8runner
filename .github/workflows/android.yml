@@ -1,0 +1,35 @@
+name: Android native APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, 'arena/**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install NDK and CMake
+        run: sdkmanager 'ndk;27.2.12479018' 'cmake;3.31.6' 'platforms;android-35'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Test touch key table
+        run: python3 tests/check_touch_keys.py
+      - name: Build native APK
+        working-directory: android
+        run: gradle --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gm8runner-android-native-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

@@ -197,7 +197,12 @@ Result<void> Vfs::init_temp_dir(std::string_view prefix) {
 
     std::error_code ec;
     std::filesystem::path sys_tmp;
-#if defined(__EMSCRIPTEN__)
+#if defined(__ANDROID__)
+    if (char* pref = SDL_GetPrefPath("gm8runner", "temp")) {
+        sys_tmp = path_from_utf8(pref);
+        SDL_free(pref);
+    }
+#elif defined(__EMSCRIPTEN__)
     sys_tmp = std::filesystem::path("/tmp");
     std::filesystem::create_directories(sys_tmp, ec);
     ec.clear();

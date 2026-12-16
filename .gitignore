@@ -34,3 +34,8 @@ compile_commands.json
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Android-generated assets and build outputs
+/android/.gradle/
+/android/app/build/
+/android/app/src/main/assets/web/
