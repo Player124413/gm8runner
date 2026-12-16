@@ -23,8 +23,7 @@ for i in interesting[:40]:
         if j not in seen:
             seen.add(j)
             picked.append(lines[j])
-if not picked:
-    picked = lines[-80:]
-text = "\n".join(picked)[-60000:]
+picked.extend(lines[-120:])
+text = "\n".join(dict.fromkeys(picked))[-60000:]
 text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 print(f"::error::{text}")
