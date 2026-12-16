@@ -239,14 +239,18 @@ gm8::Result<MountedTarget> mount_native_game_target(
     }
 
     // Configure writable save overlay directory.
+#if defined(__ANDROID__)
+    // Imported games live in app-private storage and are treated as read-only; the
+    // launcher always passes an explicit --save-dir next to them.
+    constexpr bool kAllowGameDirSaves = false;
+#else
+    constexpr bool kAllowGameDirSaves = true;
+#endif
     std::filesystem::path save_root;
     if (!save_dir_override.empty()) {
         save_root = gm8::Vfs::path_from_utf8(save_dir_override);
-    } else if (!vfs.has_virtual_root() && gm8::Vfs::is_directory_writable(game_root)
-#if defined(__ANDROID__)
-               && false // Keep imported games read-only; save in app-private storage.
-#endif
-    ) {
+    } else if (kAllowGameDirSaves && !vfs.has_virtual_root() &&
+               gm8::Vfs::is_directory_writable(game_root)) {
         save_root = game_root;
     } else if (allow_sdl_pref_fallback) {
         const auto root = user_save_root();
