@@ -4,6 +4,12 @@ on:
   push:
     branches: [master, 'arena/**']
   pull_request:
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - 'CMakeLists.txt'
+      - 'third_party/SDL/**'
+      - '.github/workflows/android.yml'
 permissions:
   contents: write
 jobs:
@@ -69,12 +75,19 @@ jobs:
               "$READELF" --dyn-syms "/tmp/apkcheck/lib/$abi/libgm8runner.so" | grep -E " SDL_main$"
               echo "SDL_main exported"
               "$READELF" --dyn-syms "/tmp/apkcheck/lib/$abi/libSDL3.so" | grep -cE " SDL_"
-              # Android 15 devices may use 16 KB pages: every LOAD segment must be aligned.
-              "$READELF" -lW "/tmp/apkcheck/lib/$abi/libgm8runner.so" | awk '/LOAD/ {print $NF}' | sort -u
-              if "$READELF" -lW "/tmp/apkcheck/lib/$abi/libgm8runner.so" | awk '/LOAD/ {print $NF}' | grep -qv -E '0x4000|0x10000'; then
-                echo "16 KB page alignment missing for $abi"; exit 1
-              fi
-              echo "16 KB page compatible"
+              # Android 15 devices may use 16 KB pages; 64-bit ABIs must be aligned for them.
+              ALIGNS=$("$READELF" -lW "/tmp/apkcheck/lib/$abi/libgm8runner.so" | awk '/LOAD/ {print $NF}' | sort -u | tr '\n' ' ')
+              echo "LOAD alignments: $ALIGNS"
+              case "$abi" in
+                arm64-v8a|x86_64)
+                  if echo "$ALIGNS" | tr ' ' '\n' | grep -qvE '^(0x4000|0x10000)$'; then
+                    echo "16 KB page alignment missing for $abi"
+                    exit 1
+                  fi
+                  echo "16 KB page compatible" ;;
+                *)
+                  echo "32-bit ABI: 4 KB pages" ;;
+              esac
             } | tee -a "$RUNNER_TEMP/apk.txt"
           done
           echo "APK verification passed" | tee -a "$RUNNER_TEMP/apk.txt"
