@@ -56,15 +56,20 @@ jobs:
               done
             done
           } | tee "$RUNNER_TEMP/apk.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" >> "$RUNNER_TEMP/apk.txt" \
+            && echo "APK signature verified" >> "$RUNNER_TEMP/apk.txt"
           unzip -o -q "$APK" -d /tmp/apkcheck
           for abi in ${GM8_ABIS//,/ }; do
             test -f "/tmp/apkcheck/lib/$abi/libgm8runner.so"
             test -f "/tmp/apkcheck/lib/$abi/libSDL3.so"
-            echo "--- $abi ---"
-            "$READELF" -h "/tmp/apkcheck/lib/$abi/libgm8runner.so" | grep -E "Machine|Class"
-            "$READELF" -d "/tmp/apkcheck/lib/$abi/libgm8runner.so" | grep NEEDED
-            "$READELF" --dyn-syms "/tmp/apkcheck/lib/$abi/libgm8runner.so" | grep -E " SDL_main$" \
-              && echo "SDL_main exported"
+            {
+              echo "--- $abi ---"
+              "$READELF" -h "/tmp/apkcheck/lib/$abi/libgm8runner.so" | grep -E "Machine|Class"
+              "$READELF" -d "/tmp/apkcheck/lib/$abi/libgm8runner.so" | grep NEEDED
+              "$READELF" --dyn-syms "/tmp/apkcheck/lib/$abi/libgm8runner.so" | grep -E " SDL_main$"
+              echo "SDL_main exported"
+              "$READELF" --dyn-syms "/tmp/apkcheck/lib/$abi/libSDL3.so" | grep -cE " SDL_"
+            } | tee -a "$RUNNER_TEMP/apk.txt"
           done
           echo "APK verification passed" | tee -a "$RUNNER_TEMP/apk.txt"
       - name: Publish verification
