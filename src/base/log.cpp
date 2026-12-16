@@ -13,6 +13,7 @@ namespace {
 std::atomic<u8> g_log_level{static_cast<u8>(LogLevel::Info)};
 TraceFlags g_trace_flags{};
 std::mutex g_log_mutex;
+FILE* g_log_file = nullptr;
 
 constexpr const char* level_tag(LogLevel level) noexcept {
     switch (level) {
@@ -34,6 +35,28 @@ void Logger::set_level(LogLevel level) noexcept {
 
 LogLevel Logger::level() noexcept {
     return static_cast<LogLevel>(g_log_level.load(std::memory_order_relaxed));
+}
+
+bool Logger::set_log_file(std::string_view path) {
+    std::scoped_lock lock(g_log_mutex);
+    if (g_log_file) {
+        std::fclose(g_log_file);
+        g_log_file = nullptr;
+    }
+    if (path.empty()) {
+        return true;
+    }
+    const std::string owned(path);
+    g_log_file = std::fopen(owned.c_str(), "ab");
+    return g_log_file != nullptr;
+}
+
+void Logger::close_log_file() {
+    std::scoped_lock lock(g_log_mutex);
+    if (g_log_file) {
+        std::fclose(g_log_file);
+        g_log_file = nullptr;
+    }
 }
 
 void Logger::set_trace_flags(const TraceFlags& flags) noexcept {
@@ -61,6 +84,17 @@ void Logger::write(LogLevel level, std::string_view category, std::string_view m
         static_cast<int>(message.size()),
         message.data());
     std::fflush(out);
+    if (g_log_file) {
+        std::fprintf(
+            g_log_file,
+            "[%s][%.*s] %.*s\n",
+            level_tag(level),
+            static_cast<int>(category.size()),
+            category.data(),
+            static_cast<int>(message.size()),
+            message.data());
+        std::fflush(g_log_file);
+    }
 }
 
 void Logger::writef(LogLevel level, std::string_view category, const char* fmt, ...) {

@@ -561,6 +561,9 @@ int main(int argc, char** argv) {
     }
 
     const gm8::CliOptions& opts = cli_res.value();
+    if (!opts.log_file.empty()) {
+        gm8::Logger::set_log_file(opts.log_file);
+    }
     if (opts.show_help) {
         gm8::print_cli_help();
         return 0;
