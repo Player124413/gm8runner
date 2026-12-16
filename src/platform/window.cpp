@@ -358,6 +358,13 @@ WindowEvents PlatformWindow::poll_events_impl(bool clear_edges) {
 
             case SDL_EVENT_DID_ENTER_FOREGROUND:
                 out.entered_foreground = true;
+                // The Android surface may have been recreated while we were hidden.
+                if (window_ && gl_context_) {
+                    SDL_GL_MakeCurrent(window_, gl_context_);
+                }
+                out.resized = true;
+                out.new_width = drawable_width();
+                out.new_height = drawable_height();
                 break;
 
             case SDL_EVENT_RENDER_DEVICE_RESET:
@@ -597,6 +604,12 @@ void PlatformWindow::poll_modal_events(ModalInputFrame& out) {
 
             case SDL_EVENT_DID_ENTER_FOREGROUND:
                 out.window_events.entered_foreground = true;
+                if (window_ && gl_context_) {
+                    SDL_GL_MakeCurrent(window_, gl_context_);
+                }
+                out.window_events.resized = true;
+                out.window_events.new_width = drawable_width();
+                out.window_events.new_height = drawable_height();
                 break;
 
             case SDL_EVENT_RENDER_DEVICE_RESET:
